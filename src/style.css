@@ -1481,9 +1481,14 @@ progress::-webkit-progress-value {
   margin: 4px 0 0 26px;
   color: #30644f;
 }
-#folderHint {
-  margin: 16px 0;
+#importActions {
+  margin-top: 16px;
+}
+#folderHint,
+#downloadsHint {
+  margin: 8px 0 0;
   color: #424e63;
+  font-size: 13px;
 }
 #fileDrop {
   display: grid;
@@ -1518,23 +1523,14 @@ progress::-webkit-progress-value {
 }
 #downloadsPicker {
   margin-top: 16px;
-  font-size: 13px;
-}
-#downloadsPicker summary {
-  cursor: pointer;
-  color: #42516b;
-}
-#downloadsPicker p {
-  margin: 8px 0;
-  color: #424e63;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 #downloadsPicker button {
-  gap: 3px;
-  font-size: 13px;
-}
-#downloadsPicker .ico {
-  width: 15px;
-  height: 15px;
+  width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 38px;
 }
 @media (hover: none) and (pointer: coarse) {
   #fileDrop {

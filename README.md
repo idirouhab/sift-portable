@@ -44,11 +44,11 @@ Open this repository in Codex and ask in your own language. [AGENTS.md](AGENTS.m
 
 ## How do I open Downloads?
 
-1. In Sift, choose **Add files**. Leave the drop area open.
-2. Open **Downloads** in Finder or File Explorer. Select the files and subfolders you want. To select everything visible, press **⌘A** on Mac or **Ctrl+A** on Windows.
-3. Drag the selection to **Drop files and folders here**. Sift reads the selected items locally, including files inside the subfolders. This route uses neither folder picker.
+1. In Sift, choose **Add files → Choose Downloads**. Some browsers label this **Choose Downloads or another folder**.
+2. Select the **Downloads** folder itself in the window that opens. You can select it from your home folder.
+3. Confirm **Upload** if prompted. Sift reads the selection and its subfolders locally. It skips hidden entries and some folders such as `node_modules` and app bundles.
 
-Chrome can restrict access to the Downloads folder itself, even when it contains only ordinary files. If dragging is unavailable, use **Choose files** inside Downloads. The standard folder picker is also available under **Folder picker blocked?** in supported browsers.
+If your browser blocks the folder or you prefer to skip the prompt, open Downloads in Finder or File Explorer and drag its contents into **Drop files and folders here**. Use **⌘A** on Mac or **Ctrl+A** on Windows to select all visible items. You can also use **Choose files**.
 
 ## Why does my browser say “Upload”?
 

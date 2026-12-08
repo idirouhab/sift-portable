@@ -813,11 +813,6 @@ function addFolder() {
   const canDropFolder =
     typeof DataTransferItem !== "undefined" &&
     typeof DataTransferItem.prototype.getAsFileSystemHandle === "function";
-  const folderHint = readOnlyPicker
-    ? "Sift gets read-only access to the files and subfolders you select."
-    : standardPicker
-      ? "Your browser may say “Upload” when you choose a folder. In Sift, this lets the tab read files in that folder and its subfolders."
-      : "Choose the files you want to preview in this tab.";
   dialog(
     "Add files",
     `<div class="importPrivacy">
@@ -830,23 +825,21 @@ function addFolder() {
         ? `<div id="fileDrop">
       ${icon("folder")}
       <strong>Drop files and folders here</strong>
-      <span>Open Downloads in Finder or File Explorer, select the items you want, then drag them here.</span>
+      <span>Drag a selection from Finder or File Explorer.</span>
     </div>`
         : ""
     }
-    <p id="folderHint">${folderHint}</p>
     <div class="actions wrap" id="importActions">
-      ${readOnlyPicker || standardPicker ? button(readOnlyPicker ? "readFolder" : "pickFolder", "Choose folder", "folder", "primary") : ""}
+      ${readOnlyPicker ? button("readFolder", "Choose folder", "folder", "primary") : ""}
       ${button("pickFiles", "Choose files", "plus", readOnlyPicker || standardPicker ? "" : "primary")}
     </div>
+    ${readOnlyPicker ? '<p id="folderHint">Sift gets read-only access to the files and subfolders you select.</p>' : ""}
     ${
-      readOnlyPicker && standardPicker
-        ? `
-      <details id="downloadsPicker">
-        <summary>Folder picker blocked?</summary>
-        <p id="downloadsHint">Try selecting the contents of Downloads. The standard folder picker may say “Upload”, but Sift reads the files locally.</p>
-        <button type="button" class="link" data-action="pickFolder" aria-describedby="downloadsHint">Use standard picker ${icon("right")}</button>
-      </details>`
+      standardPicker
+        ? `<div id="downloadsPicker">
+        <button type="button" class="${readOnlyPicker ? "" : "primary"}" data-action="pickFolder" aria-describedby="downloadsHint">${icon("folder")}Choose Downloads${readOnlyPicker ? "" : " or another folder"}</button>
+        <p id="downloadsHint">Select the whole Downloads folder, then confirm “Upload” if prompted. Sift reads the files and subfolders locally.</p>
+      </div>`
         : ""
     }
     </div>
@@ -860,9 +853,10 @@ function addFolder() {
     const input = $("#" + id);
     input.onchange = () => SiftBrowser.add([...input.files]).catch(fail);
   }
-  $(
-    '#importActions [data-action="readFolder"], #importActions [data-action="pickFolder"]',
-  )?.setAttribute("aria-describedby", "folderHint");
+  $('#importActions [data-action="readFolder"]')?.setAttribute(
+    "aria-describedby",
+    "folderHint",
+  );
 }
 
 function enableFileDrop(zone) {
@@ -913,9 +907,9 @@ async function readSelection(dropped) {
     if (error instanceof DOMException) {
       fail(
         Error(
-          dropped
-            ? "Your browser couldn’t open this selection. Open Downloads and drag the files inside it, or use Choose files."
-            : "Sift couldn’t read this folder. Choose individual files or try another folder.",
+          $("#downloadsPicker")
+            ? "Sift couldn’t read this selection. For the whole Downloads folder, try Choose Downloads. You can also choose individual files."
+            : "Sift couldn’t read this selection. Choose individual files or try another folder.",
         ),
       );
     } else fail(error);

@@ -22,9 +22,9 @@ For real files, choose **Add files** and select a few non-sensitive examples. Si
 
 ## Show where data goes
 
-For Downloads, recommend **Add files**, then opening Downloads in Finder or File Explorer and dragging the selected contents into **Drop files and folders here**. Use **⌘A** or **Ctrl+A** to select all visible items. Chrome can restrict the Downloads folder itself even when dragged. Dropping its contents uses neither folder picker. If dragging is unavailable, suggest **Choose files** inside Downloads. No files need to be removed or moved.
+For the whole Downloads folder, recommend **Add files → Choose Downloads** (or **Choose Downloads or another folder**). Select Downloads itself and confirm **Upload** if prompted. This button uses a standard `webkitdirectory` input. The separate **Choose folder** button uses `showDirectoryPicker()` where available, which can block Downloads. To avoid the prompt or if the browser blocks the folder, drag the contents from Finder or File Explorer into the drop area, or use **Choose files**.
 
-If someone asks about an “Upload” prompt, explain the two steps separately. **Add files** reads the selection locally, including subfolders. Sift requests read-only access with `showDirectoryPicker()` where available. Other browsers may label their folder confirmation “Upload”. Users can choose individual files to limit access. Only the separate AI review authorizes sending data to the displayed provider. For the exact destination, see `endpoints` in `src/browser.js` and `updateBatch()` in `src/app.js`.
+If someone asks about “Upload”, explain that adding files gives the tab local read access to the selection, including subfolders. Only the separate AI review authorizes sending data to the displayed provider. For the exact destination, see `endpoints` in `src/browser.js` and `updateBatch()` in `src/app.js`.
 
 `SiftBrowser.api()` in `src/browser.js` handles actions inside the tab. For an approved AI scan, `run()` reuses matching scores and passes missing questions to `score()`. That function builds the provider-specific payload and calls `fetch()` directly. If asked for a payload, show a small example with a fictional filename and omit credentials and image bytes. Check the current model settings in `src/sample.js`.
 

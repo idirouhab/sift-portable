@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
     <meta name="description" content="Preview files and find the ones to keep. Search folders locally or review a batch with the Decisions API." />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mlt7hSMPPggghS/gozoU8XcKvPWWqyhG/XHc2X7Ww7Y=' 'sha256-pK6+H+luLZrzHoShKCQ1oKLMuFDcu/6k4zwL7Sh3UjM=' 'sha256-7eGYCRo/qWAQAnZpzeco/8dxOD4YnJxCgyvaFw2uRSw=' 'sha256-JmsS7k/fz+rqrWPtC6UhfUDmFAv4edHO7QAH79ZGv2A=' 'sha256-+jp75W2UYyShVqlR816DvntE/XeywRwrFhPBjH/BiZM=' blob:; connect-src blob: https://api.openai.com https://generativelanguage.googleapis.com; img-src blob: data:; media-src blob:; worker-src blob:; style-src 'unsafe-inline'; font-src blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mlt7hSMPPggghS/gozoU8XcKvPWWqyhG/XHc2X7Ww7Y=' 'sha256-pK6+H+luLZrzHoShKCQ1oKLMuFDcu/6k4zwL7Sh3UjM=' 'sha256-7eGYCRo/qWAQAnZpzeco/8dxOD4YnJxCgyvaFw2uRSw=' 'sha256-STKdZAZXQ8O8yuC8oB/xRRD78I/5zX3vAKfmRLpacCk=' 'sha256-+jp75W2UYyShVqlR816DvntE/XeywRwrFhPBjH/BiZM=' blob:; connect-src blob: https://api.openai.com https://generativelanguage.googleapis.com; img-src blob: data:; media-src blob:; worker-src blob:; style-src 'unsafe-inline'; font-src blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
     <title>Sift · File search</title>
     <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSI+CjxwYXRoIGQ9Ik0zIDI2LjcgMTkuOSAxOCAzNyAyNi43IDIwIDM2WiIgZmlsbD0iIzIyM0ZDQyIvPgo8cGF0aCBkPSJNMyAyMCAyMCAxMSAzNyAyMCAyMCAyOS4yWiIgZmlsbD0iIzU0NzdGRiIgc3Ryb2tlPSIjZjZmN2ZhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8cGF0aCBkPSJNMyAxMyAyMCA0IDM3IDEzIDIwIDIyLjNaIiBmaWxsPSIjMjY0RUY5IiBzdHJva2U9IiNmNmY3ZmEiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjwvc3ZnPgo=" />
     <style>:root {
@@ -1491,9 +1491,14 @@ progress::-webkit-progress-value {
   margin: 4px 0 0 26px;
   color: #30644f;
 }
-#folderHint {
-  margin: 16px 0;
+#importActions {
+  margin-top: 16px;
+}
+#folderHint,
+#downloadsHint {
+  margin: 8px 0 0;
   color: #424e63;
+  font-size: 13px;
 }
 #fileDrop {
   display: grid;
@@ -1528,23 +1533,14 @@ progress::-webkit-progress-value {
 }
 #downloadsPicker {
   margin-top: 16px;
-  font-size: 13px;
-}
-#downloadsPicker summary {
-  cursor: pointer;
-  color: #42516b;
-}
-#downloadsPicker p {
-  margin: 8px 0;
-  color: #424e63;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 #downloadsPicker button {
-  gap: 3px;
-  font-size: 13px;
-}
-#downloadsPicker .ico {
-  width: 15px;
-  height: 15px;
+  width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 38px;
 }
 @media (hover: none) and (pointer: coarse) {
   #fileDrop {
@@ -7201,11 +7197,6 @@ function addFolder() {
   const canDropFolder =
     typeof DataTransferItem !== "undefined" &&
     typeof DataTransferItem.prototype.getAsFileSystemHandle === "function";
-  const folderHint = readOnlyPicker
-    ? "Sift gets read-only access to the files and subfolders you select."
-    : standardPicker
-      ? "Your browser may say “Upload” when you choose a folder. In Sift, this lets the tab read files in that folder and its subfolders."
-      : "Choose the files you want to preview in this tab.";
   dialog(
     "Add files",
     `<div class="importPrivacy">
@@ -7218,23 +7209,21 @@ function addFolder() {
         ? `<div id="fileDrop">
       ${icon("folder")}
       <strong>Drop files and folders here</strong>
-      <span>Open Downloads in Finder or File Explorer, select the items you want, then drag them here.</span>
+      <span>Drag a selection from Finder or File Explorer.</span>
     </div>`
         : ""
     }
-    <p id="folderHint">${folderHint}</p>
     <div class="actions wrap" id="importActions">
-      ${readOnlyPicker || standardPicker ? button(readOnlyPicker ? "readFolder" : "pickFolder", "Choose folder", "folder", "primary") : ""}
+      ${readOnlyPicker ? button("readFolder", "Choose folder", "folder", "primary") : ""}
       ${button("pickFiles", "Choose files", "plus", readOnlyPicker || standardPicker ? "" : "primary")}
     </div>
+    ${readOnlyPicker ? '<p id="folderHint">Sift gets read-only access to the files and subfolders you select.</p>' : ""}
     ${
-      readOnlyPicker && standardPicker
-        ? `
-      <details id="downloadsPicker">
-        <summary>Folder picker blocked?</summary>
-        <p id="downloadsHint">Try selecting the contents of Downloads. The standard folder picker may say “Upload”, but Sift reads the files locally.</p>
-        <button type="button" class="link" data-action="pickFolder" aria-describedby="downloadsHint">Use standard picker ${icon("right")}</button>
-      </details>`
+      standardPicker
+        ? `<div id="downloadsPicker">
+        <button type="button" class="${readOnlyPicker ? "" : "primary"}" data-action="pickFolder" aria-describedby="downloadsHint">${icon("folder")}Choose Downloads${readOnlyPicker ? "" : " or another folder"}</button>
+        <p id="downloadsHint">Select the whole Downloads folder, then confirm “Upload” if prompted. Sift reads the files and subfolders locally.</p>
+      </div>`
         : ""
     }
     </div>
@@ -7248,9 +7237,10 @@ function addFolder() {
     const input = $("#" + id);
     input.onchange = () => SiftBrowser.add([...input.files]).catch(fail);
   }
-  $(
-    '#importActions [data-action="readFolder"], #importActions [data-action="pickFolder"]',
-  )?.setAttribute("aria-describedby", "folderHint");
+  $('#importActions [data-action="readFolder"]')?.setAttribute(
+    "aria-describedby",
+    "folderHint",
+  );
 }
 
 function enableFileDrop(zone) {
@@ -7301,9 +7291,9 @@ async function readSelection(dropped) {
     if (error instanceof DOMException) {
       fail(
         Error(
-          dropped
-            ? "Your browser couldn’t open this selection. Open Downloads and drag the files inside it, or use Choose files."
-            : "Sift couldn’t read this folder. Choose individual files or try another folder.",
+          $("#downloadsPicker")
+            ? "Sift couldn’t read this selection. For the whole Downloads folder, try Choose Downloads. You can also choose individual files."
+            : "Sift couldn’t read this selection. Choose individual files or try another folder.",
         ),
       );
     } else fail(error);

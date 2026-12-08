@@ -162,30 +162,26 @@ const { chromium } = require("playwright"),
         }, native);
         await page.setViewportSize({ width: 390, height: 844 });
         await click(".mast [data-action=add]");
-        if (native) {
-          await click("#downloadsPicker summary");
-          assert.match(
-            await loc("#downloadsHint").innerText(),
-            /Downloads.*“Upload”/,
-          );
-          assert(await loc("#downloadsPicker").isVisible());
-          await click('[data-action="readFolder"]');
-          assert.equal(await loc("#cards .film").count(), 16);
-          assert.equal(await loc("#formError").innerText(), "");
-          await capture("downloads");
-        } else {
-          assert.equal(await loc("#downloadsPicker").count(), 0);
-          assert.match(await loc("#folderHint").innerText(), /“Upload”/);
-          await capture("folder-fallback");
-        }
-        const chooser = page.waitForEvent("filechooser");
-        await click('[data-action="pickFolder"]');
-        await (await chooser).setFiles(downloads);
-        await loc("#modal").waitFor({ state: "hidden" });
+        const chooseDownloads = page.getByRole("button", {
+          name: /^Choose Downloads/,
+        });
+        assert(await chooseDownloads.isVisible());
+        assert.match(
+          await loc("#downloadsHint").innerText(),
+          /Downloads.*“Upload”.*locally/,
+        );
         assert.equal(
-          await page.evaluate(() => window.pickerAttempts),
+          await loc('[data-action="readFolder"]').count(),
           native ? 1 : 0,
         );
+        await capture(native ? "downloads" : "folder-fallback");
+        const chooser = page.waitForEvent("filechooser");
+        await chooseDownloads.click();
+        const picker = await chooser;
+        assert(await picker.element().evaluate((el) => el.webkitdirectory));
+        await picker.setFiles(downloads);
+        await loc("#modal").waitFor({ state: "hidden" });
+        assert.equal(await page.evaluate(() => window.pickerAttempts), 0);
         const paths = await page.evaluate(async () =>
           (await SiftBrowser.api("library")).files.map((f) => f.path).sort(),
         );

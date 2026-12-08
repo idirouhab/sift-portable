@@ -99,7 +99,7 @@ const { chromium } = require("playwright"),
     );
     await capture("read-only");
     await loc("#folderPicker").dispatchEvent("cancel");
-    assert.match(await loc("#downloadsHint").innerText(), /drag its contents/i);
+    assert.match(await loc("#folderHint").innerText(), /drag its contents/i);
     assert.equal(await loc("#cards .film").count(), 16);
     assert.equal(await loc("#formError").innerText(), "");
     await page.keyboard.press("Escape");
@@ -121,14 +121,16 @@ const { chromium } = require("playwright"),
           await page.evaluate(() => (window.showDirectoryPicker = undefined));
         await page.setViewportSize({ width: 390, height: 844 });
         await click(".mast [data-action=add]");
-        const chooseDownloads = page.getByRole("button", {
-          name: /^Choose Downloads/,
+        const uploadFolder = page.getByRole("button", {
+          name: "Upload",
+          exact: true,
         });
-        assert(await chooseDownloads.isVisible());
-        assert.match(
-          await loc("#downloadsHint").innerText(),
-          /“Upload”.*locally/,
+        assert(await uploadFolder.isVisible());
+        assert.doesNotMatch(
+          await loc("#importChoices").innerText(),
+          /Downloads/i,
         );
+        assert.match(await loc("#folderHint").innerText(), /“Upload”.*locally/);
         assert.equal(
           await loc("#importActions button.primary").getAttribute(
             "data-action",
@@ -138,7 +140,7 @@ const { chromium } = require("playwright"),
         assert.equal(await loc('[data-action="readFolder"]').count(), 0);
         await capture(native ? "downloads" : "folder-fallback");
         const chooser = page.waitForEvent("filechooser");
-        await chooseDownloads.click();
+        await uploadFolder.click();
         const picker = await chooser;
         assert(await picker.element().evaluate((el) => el.webkitdirectory));
         await picker.setFiles(downloads);

@@ -46,7 +46,7 @@ Open this repository in Codex and ask in your own language. [AGENTS.md](AGENTS.m
 
 Choose **Add files**. In Finder on a Mac, press **⇧⌘H** to open your home folder. Drag the **Downloads** folder itself onto **Drop files and folders here**. You can also drag the folder from File Explorer on Windows.
 
-To use the picker, click **Choose Downloads or another folder**, select **Downloads** and confirm **Upload** if prompted. Both methods read files and subfolders locally. Sift skips hidden entries and some folders such as `node_modules` and app bundles.
+To use the picker, click **Upload**, select **Downloads** and confirm **Upload** if prompted. Both methods read files and subfolders locally. Sift skips hidden entries and some folders such as `node_modules` and app bundles.
 
 If you see a separate **Choose folder** button, reopen the latest `Sift-Portable.html`. Older versions can trigger Chrome’s “Choose a different folder” message for Downloads. If your browser still blocks the folder, open it and drag its contents into Sift. Use **⌘A** on Mac or **Ctrl+A** on Windows to select all visible items. You can also use **Choose files**.
 

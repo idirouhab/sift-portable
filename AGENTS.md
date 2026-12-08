@@ -22,7 +22,7 @@ For real files, choose **Add files** and select a few non-sensitive examples. Si
 
 ## Show where data goes
 
-For the whole Downloads folder, choose **Add files** and drag the Downloads folder itself from the home folder in Finder (**⇧⌘H**) or File Explorer. Alternatively, click **Choose Downloads or another folder** and confirm **Upload** if prompted. Both single-folder paths use a standard `webkitdirectory` input. A separate **Choose folder** button indicates an older build that may trigger Chrome’s system-folder restriction. Reopen the current HTML file. If the browser still blocks the folder, drag its contents or use **Choose files**. There is no need to remove system files or change browser security settings.
+For the whole Downloads folder, choose **Add files** and drag the Downloads folder itself from the home folder in Finder (**⇧⌘H**) or File Explorer. Alternatively, click **Upload** and confirm **Upload** if prompted. Both single-folder paths use a standard `webkitdirectory` input. A separate **Choose folder** button indicates an older build that may trigger Chrome’s system-folder restriction. Reopen the current HTML file. If the browser still blocks the folder, drag its contents or use **Choose files**. There is no need to remove system files or change browser security settings.
 
 If someone asks about “Upload”, explain that adding files gives the tab local read access to the selection, including subfolders. Only the separate AI review authorizes sending data to the displayed provider. For the exact destination, see `endpoints` in `src/browser.js` and `updateBatch()` in `src/app.js`.
 

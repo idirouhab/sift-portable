@@ -825,15 +825,15 @@ function addFolder() {
         ? `<div id="fileDrop">
       ${icon("folder")}
       <strong>Drop files and folders here</strong>
-      <span>You can drag the Downloads folder itself from Finder or File Explorer.</span>
+      <span>Drag a folder or individual files from Finder or File Explorer.</span>
     </div>`
         : ""
     }
     <div id="importActions">
       ${
         standardPicker
-          ? `<button type="button" class="primary" data-action="pickFolder" aria-describedby="downloadsHint">${icon("folder")}Choose Downloads or another folder</button>
-      <p id="downloadsHint">Select the folder and confirm “Upload” if prompted. Sift reads the files and subfolders locally.</p>`
+          ? `<button type="button" class="primary" data-action="pickFolder" aria-describedby="folderHint">${icon("folder")}Upload</button>
+      <p id="folderHint">Select the folder and confirm “Upload” if prompted. Sift reads the files and subfolders locally.</p>`
           : ""
       }
       ${button("pickFiles", "Choose files", "plus", standardPicker ? "" : "primary")}
@@ -853,9 +853,9 @@ function addFolder() {
   }
   if (standardPicker)
     $("#folderPicker").oncancel = () => {
-      $("#downloadsHint").textContent = canDropFolder
-        ? "Folder blocked? Drag Downloads here from your home folder. If needed, open it and drag its contents instead."
-        : "Folder blocked? Use Choose files to select files inside Downloads.";
+      $("#folderHint").textContent = canDropFolder
+        ? "Folder blocked? Drag the folder here, or open it and drag its contents instead."
+        : "Folder blocked? Use Choose files to select individual files.";
     };
 }
 

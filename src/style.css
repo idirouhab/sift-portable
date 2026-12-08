@@ -1482,15 +1482,22 @@ progress::-webkit-progress-value {
   color: #30644f;
 }
 #importActions {
+  display: grid;
+  gap: 12px;
   margin-top: 16px;
 }
-#folderHint,
+#importActions button {
+  white-space: normal;
+  height: auto;
+  min-height: 38px;
+}
 #downloadsHint {
-  margin: 8px 0 0;
+  margin: 0;
   color: #424e63;
   font-size: 13px;
 }
 #fileDrop {
+  position: relative;
   display: grid;
   justify-items: center;
   text-align: center;
@@ -1502,8 +1509,14 @@ progress::-webkit-progress-value {
   color: #23395f;
   gap: 6px;
 }
-#fileDrop > * {
-  pointer-events: none;
+#fileDrop #folderPicker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 #fileDrop .ico {
   width: 29px;
@@ -1520,17 +1533,6 @@ progress::-webkit-progress-value {
 #fileDrop.dragging {
   border-color: var(--blue);
   background: #e8efff;
-}
-#downloadsPicker {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-}
-#downloadsPicker button {
-  width: 100%;
-  white-space: normal;
-  height: auto;
-  min-height: 38px;
 }
 @media (hover: none) and (pointer: coarse) {
   #fileDrop {

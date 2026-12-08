@@ -75,69 +75,35 @@ const { chromium } = require("playwright"),
       false,
     );
     await page.setViewportSize({ width: 1440, height: 940 });
-    // Mock only the OS picker. The actual importer, gallery and network guard run.
-    await page.evaluate(() => {
-      window.showDirectoryPicker = async (options) => {
-        window.pickerMode = options.mode;
-        if (window.cancelFolder)
-          throw new DOMException("Cancelled", "AbortError");
-        if (window.denyFolder)
-          throw new DOMException("Denied", "NotAllowedError");
-        const file = (name) => ({
-          name,
-          kind: "file",
-          async getFile() {
-            return new File(["Example"], name, { type: "text/plain" });
-          },
-        });
-        const folder = (name, children) => ({
-          name,
-          kind: "directory",
-          async *values() {
-            yield* children;
-          },
-        });
-        return folder("Sample", [
-          file("notes.txt"),
-          folder("Nested", [file("notes.txt")]),
-          folder(".private", [file("ignored.txt")]),
-          folder("vendor", [file("skip.txt")]),
-        ]);
+    // Chrome can block the Downloads root when asked for a directory handle.
+    // Neither the primary button nor a drop should request those handles.
+    await page.addInitScript(() => {
+      window.pickerAttempts = 0;
+      const blocked = async () => {
+        window.pickerAttempts++;
+        throw new DOMException("Sensitive directory", "NotAllowedError");
+      };
+      window.showDirectoryPicker = blocked;
+      const original = DataTransferItem.prototype.getAsFileSystemHandle;
+      DataTransferItem.prototype.getAsFileSystemHandle = function () {
+        return this.webkitGetAsEntry()?.name === "Downloads"
+          ? blocked()
+          : original.call(this);
       };
     });
+    await page.reload();
     await click(".mast [data-action=add]");
     assert.match(
       await loc(".importPrivacy").innerText(),
       /Nothing is uploaded/,
     );
-    assert.match(await loc("#folderHint").innerText(), /read-only/);
     await capture("read-only");
-    await page.evaluate(() => (window.cancelFolder = true));
-    await click('[data-action="readFolder"]');
-    assert.equal(await page.evaluate(() => window.pickerMode), "read");
+    await loc("#folderPicker").dispatchEvent("cancel");
+    assert.match(await loc("#downloadsHint").innerText(), /drag its contents/i);
     assert.equal(await loc("#cards .film").count(), 16);
     assert.equal(await loc("#formError").innerText(), "");
-    await page.evaluate(() => {
-      window.cancelFolder = false;
-      window.denyFolder = true;
-    });
-    await click('[data-action="readFolder"]');
-    await loc("#formError:not(:empty)").waitFor();
-    assert.equal(await loc("#cards .film").count(), 16);
-    await page.evaluate(() => (window.denyFolder = false));
-    await click('[data-action="readFolder"]');
+    await page.keyboard.press("Escape");
     await loc("#modal").waitFor({ state: "hidden" });
-    assert.deepEqual(
-      await page.evaluate(async () =>
-        (await SiftBrowser.api("library")).files.map((x) => x.path).sort(),
-      ),
-      ["Sample/Nested/notes.txt", "Sample/notes.txt"],
-    );
-    assert.equal(calls.length, 0);
-    await page.reload();
-    await loc("#cards .film").first().waitFor();
-    // The standard picker must also be reachable when Chrome exposes
-    // showDirectoryPicker but blocks the top-level Downloads folder.
     const tmp = fs.mkdtempSync(
       path.join(require("node:os").tmpdir(), "sift-test-"),
     );
@@ -151,15 +117,8 @@ const { chromium } = require("playwright"),
       fs.writeFileSync(path.join(downloads, "receipt.txt"), "Example receipt");
       fs.writeFileSync(path.join(downloads, ".hidden"), "Excluded");
       for (const native of [true, false]) {
-        await page.evaluate((native) => {
-          window.pickerAttempts = 0;
-          window.showDirectoryPicker = native
-            ? async () => {
-                window.pickerAttempts++;
-                throw new DOMException("Sensitive directory", "AbortError");
-              }
-            : undefined;
-        }, native);
+        if (!native)
+          await page.evaluate(() => (window.showDirectoryPicker = undefined));
         await page.setViewportSize({ width: 390, height: 844 });
         await click(".mast [data-action=add]");
         const chooseDownloads = page.getByRole("button", {
@@ -168,12 +127,15 @@ const { chromium } = require("playwright"),
         assert(await chooseDownloads.isVisible());
         assert.match(
           await loc("#downloadsHint").innerText(),
-          /Downloads.*“Upload”.*locally/,
+          /“Upload”.*locally/,
         );
         assert.equal(
-          await loc('[data-action="readFolder"]').count(),
-          native ? 1 : 0,
+          await loc("#importActions button.primary").getAttribute(
+            "data-action",
+          ),
+          "pickFolder",
         );
+        assert.equal(await loc('[data-action="readFolder"]').count(), 0);
         await capture(native ? "downloads" : "folder-fallback");
         const chooser = page.waitForEvent("filechooser");
         await chooseDownloads.click();
@@ -202,13 +164,6 @@ const { chromium } = require("playwright"),
       let chooserOpened = false;
       page.on("filechooser", () => {
         chooserOpened = true;
-      });
-      await page.evaluate(() => {
-        window.pickerAttempts = 0;
-        window.showDirectoryPicker = async () => {
-          window.pickerAttempts++;
-          throw new DOMException("Blocked", "AbortError");
-        };
       });
       await click(".mast [data-action=add]");
       await loc("#fileDrop").waitFor();
@@ -239,6 +194,8 @@ const { chromium } = require("playwright"),
       assert(paths.includes("Selected files/receipt.txt"));
       assert(paths.includes("Selected files/item-104.txt"));
       await click(".mast [data-action=add]");
+      await drop([path.join(downloads, "receipt.txt")]);
+      await click(".mast [data-action=add]");
       await drop([
         path.join(downloads, "item-1.txt"),
         path.join(downloads, "item-2.txt"),
@@ -250,11 +207,26 @@ const { chromium } = require("playwright"),
         107,
       );
       await click(".mast [data-action=add]");
+      await page.evaluate(() => {
+        document
+          .querySelector("#folderPicker")
+          .addEventListener("change", (event) => {
+            window.droppedPaths = [...event.target.files].map(
+              (file) => file.webkitRelativePath,
+            );
+          });
+      });
       await drop([downloads]);
+      assert(
+        await page.evaluate(() =>
+          window.droppedPaths.includes("Downloads/Nested/local.txt"),
+        ),
+      );
       const all = await page.evaluate(async () =>
         (await SiftBrowser.api("library")).files.map((f) => f.path),
       );
       assert.equal(all.length, 214);
+      assert(all.includes("Downloads/item-104.txt"));
       assert(all.includes("Downloads/Nested/local.txt"));
       assert(!all.includes("Downloads/.hidden"));
       assert.equal(chooserOpened, false);
@@ -271,7 +243,7 @@ const { chromium } = require("playwright"),
     }
     await page.setViewportSize({ width: 1440, height: 940 });
     console.log(
-      "Read-only folder import, cancellation, denial and fallback OK",
+      "Folder selection, cancellation and single-folder drop without directory handles OK",
     );
     await click(".mast [data-action=settings]");
     await click("[data-key=gemini]");

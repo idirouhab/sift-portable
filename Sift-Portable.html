@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
     <meta name="description" content="Preview files and find the ones to keep. Search folders locally or review a batch with the Decisions API." />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mlt7hSMPPggghS/gozoU8XcKvPWWqyhG/XHc2X7Ww7Y=' 'sha256-pK6+H+luLZrzHoShKCQ1oKLMuFDcu/6k4zwL7Sh3UjM=' 'sha256-uKdpjsJxV4YCg1c2QIyPtUIsvU13bY4KQE/hqQoSDK8=' 'sha256-6gQKg3lqrL+rMs5RVUj3HmQJrnRooF8YkC4qP3ntRAY=' 'sha256-+jp75W2UYyShVqlR816DvntE/XeywRwrFhPBjH/BiZM=' blob:; connect-src blob: https://api.openai.com https://generativelanguage.googleapis.com; img-src blob: data:; media-src blob:; worker-src blob:; style-src 'unsafe-inline'; font-src blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mlt7hSMPPggghS/gozoU8XcKvPWWqyhG/XHc2X7Ww7Y=' 'sha256-pK6+H+luLZrzHoShKCQ1oKLMuFDcu/6k4zwL7Sh3UjM=' 'sha256-7eGYCRo/qWAQAnZpzeco/8dxOD4YnJxCgyvaFw2uRSw=' 'sha256-JmsS7k/fz+rqrWPtC6UhfUDmFAv4edHO7QAH79ZGv2A=' 'sha256-+jp75W2UYyShVqlR816DvntE/XeywRwrFhPBjH/BiZM=' blob:; connect-src blob: https://api.openai.com https://generativelanguage.googleapis.com; img-src blob: data:; media-src blob:; worker-src blob:; style-src 'unsafe-inline'; font-src blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
     <title>Sift · File search</title>
     <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSI+CjxwYXRoIGQ9Ik0zIDI2LjcgMTkuOSAxOCAzNyAyNi43IDIwIDM2WiIgZmlsbD0iIzIyM0ZDQyIvPgo8cGF0aCBkPSJNMyAyMCAyMCAxMSAzNyAyMCAyMCAyOS4yWiIgZmlsbD0iIzU0NzdGRiIgc3Ryb2tlPSIjZjZmN2ZhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8cGF0aCBkPSJNMyAxMyAyMCA0IDM3IDEzIDIwIDIyLjNaIiBmaWxsPSIjMjY0RUY5IiBzdHJva2U9IiNmNmY3ZmEiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjwvc3ZnPgo=" />
     <style>:root {
@@ -1495,15 +1495,47 @@ progress::-webkit-progress-value {
   margin: 16px 0;
   color: #424e63;
 }
+#fileDrop {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 21px 16px;
+  margin-top: 16px;
+  border: 1.5px dashed #aec0e7;
+  border-radius: 12px;
+  background: #f7f9ff;
+  color: #23395f;
+  gap: 6px;
+}
+#fileDrop > * {
+  pointer-events: none;
+}
+#fileDrop .ico {
+  width: 29px;
+  height: 29px;
+  color: var(--blue);
+  margin-bottom: 4px;
+}
+#fileDrop span {
+  max-width: 306px;
+  color: #52617c;
+  font-size: 13px;
+  line-height: 1.5;
+}
+#fileDrop.dragging {
+  border-color: var(--blue);
+  background: #e8efff;
+}
 #downloadsPicker {
   margin-top: 16px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: #f5f7fd;
   font-size: 13px;
 }
+#downloadsPicker summary {
+  cursor: pointer;
+  color: #42516b;
+}
 #downloadsPicker p {
-  margin: 4px 0 8px;
+  margin: 8px 0;
   color: #424e63;
 }
 #downloadsPicker button {
@@ -1514,8 +1546,10 @@ progress::-webkit-progress-value {
   width: 15px;
   height: 15px;
 }
-#importActions[hidden] + #downloadsPicker {
-  display: none;
+@media (hover: none) and (pointer: coarse) {
+  #fileDrop {
+    display: none;
+  }
 }
 .importConsent {
   border-top: 1px solid var(--line);
@@ -5734,13 +5768,11 @@ const SiftBrowser = (() => {
     );
 
   // Only keep File snapshots and relative paths. Never persist directory handles.
-  async function addDirectory(root, active, progress) {
+  async function addHandles(handles, active, progress) {
     ensureIdle();
-    if (skipEntry(root.name))
-      throw Error("Choose a visible folder with files.");
     const entries = [];
     let skipped = 0;
-    async function walk(directory, base) {
+    async function walk(children, base) {
       const pending = [];
       async function flush() {
         const files = await Promise.all(pending.splice(0));
@@ -5750,14 +5782,15 @@ const SiftBrowser = (() => {
         }
         if (active()) progress(entries.length);
       }
-      for await (const handle of directory.values()) {
+      for await (const handle of children) {
         if (!active()) return;
         if (skipEntry(handle.name)) continue;
-        const path = base + "/" + handle.name;
+        // An empty path denotes a loose file, as with the multiple-file picker.
+        const path = base ? base + "/" + handle.name : "";
         if (handle.kind === "directory") {
           await flush();
           if (!active()) return;
-          await walk(handle, path);
+          await walk(handle.values(), path || handle.name);
         } else {
           pending.push(
             handle.getFile().then(
@@ -5770,13 +5803,13 @@ const SiftBrowser = (() => {
       }
       if (active()) await flush();
     }
-    await walk(root, root.name);
+    await walk(handles, "");
     if (!active()) return;
     if (!entries.length && skipped)
       throw Error(
         "Sift couldn’t read these files. Choose individual files or another folder.",
       );
-    await importFiles(entries, root.name, skipped);
+    await importFiles(entries, skipped);
   }
 
   async function add(chosen) {
@@ -5787,10 +5820,10 @@ const SiftBrowser = (() => {
     const visible = entries.filter(
       ({ file, path }) => !(path || file.name).split("/").some(skipEntry),
     );
-    await importFiles(visible, visible[0]?.path.split("/")[0]);
+    await importFiles(visible);
   }
 
-  async function importFiles(valid, folder, skipped = 0) {
+  async function importFiles(valid, skipped = 0) {
     ensureIdle();
     if (busyImport) return;
     if (!valid.length)
@@ -5798,12 +5831,15 @@ const SiftBrowser = (() => {
     busyImport = true;
     try {
       if (db.demo) db = { ...db, demo: false, roots: [], files: [] };
-      const root = folder || "Selected files";
-      const other = db.files.filter((f) => !folder || f.root !== root);
+      const folders = new Set();
+      const roots = new Set();
       const old = new Map(db.files.map((f) => [f.path, f]));
       const seen = new Set(),
         added = [];
       for (const { file, path: relative } of valid) {
+        const root = relative ? relative.split("/")[0] : "Selected files";
+        roots.add(root);
+        if (relative) folders.add(root);
         const path = relative || root + "/" + file.name;
         if (seen.has(path)) continue;
         seen.add(path);
@@ -5834,10 +5870,14 @@ const SiftBrowser = (() => {
         added.push(f);
         event(f, prev ? "Read again" : "Added to Sift");
       }
-      db.files = [...added, ...other.filter((f) => !seen.has(f.path))];
+      // Replace refreshed folder snapshots, but retain unrelated loose files.
+      db.files = [
+        ...added,
+        ...db.files.filter((f) => !folders.has(f.root) && !seen.has(f.path)),
+      ];
       db.roots = [
-        { path: root, scanned: now(), warning: "" },
-        ...db.roots.filter((r) => r.path !== root),
+        ...Array.from(roots, (path) => ({ path, scanned: now(), warning: "" })),
+        ...db.roots.filter((r) => !roots.has(r.path)),
       ];
       prune();
       await resetView();
@@ -6343,7 +6383,7 @@ const SiftBrowser = (() => {
         throw Error("This action requires the desktop app.");
     }
   }
-  return { api, add, addDirectory, remove, endpoints };
+  return { api, add, addHandles, remove, endpoints };
 })();
 </script>
 <script>"use strict";
@@ -7158,6 +7198,9 @@ function addFolder() {
   const readOnlyPicker =
     window.isSecureContext && typeof window.showDirectoryPicker === "function";
   const standardPicker = "webkitdirectory" in document.createElement("input");
+  const canDropFolder =
+    typeof DataTransferItem !== "undefined" &&
+    typeof DataTransferItem.prototype.getAsFileSystemHandle === "function";
   const folderHint = readOnlyPicker
     ? "Sift gets read-only access to the files and subfolders you select."
     : standardPicker
@@ -7169,6 +7212,16 @@ function addFolder() {
       <strong>${icon("shield")}Nothing is uploaded when you add files</strong>
       <p>Previews, filters and PDF searches run on this device.</p>
     </div>
+    <div id="importChoices">
+    ${
+      canDropFolder
+        ? `<div id="fileDrop">
+      ${icon("folder")}
+      <strong>Drop files and folders here</strong>
+      <span>Open Downloads in Finder or File Explorer, select the items you want, then drag them here.</span>
+    </div>`
+        : ""
+    }
     <p id="folderHint">${folderHint}</p>
     <div class="actions wrap" id="importActions">
       ${readOnlyPicker || standardPicker ? button(readOnlyPicker ? "readFolder" : "pickFolder", "Choose folder", "folder", "primary") : ""}
@@ -7177,18 +7230,20 @@ function addFolder() {
     ${
       readOnlyPicker && standardPicker
         ? `
-      <div id="downloadsPicker">
-        <strong>Opening Downloads?</strong>
-        <p id="downloadsHint">Chrome may block this folder. Use the standard picker and select Downloads. If it says “Upload”, Sift still reads the files locally.</p>
+      <details id="downloadsPicker">
+        <summary>Folder picker blocked?</summary>
+        <p id="downloadsHint">Try selecting the contents of Downloads. The standard folder picker may say “Upload”, but Sift reads the files locally.</p>
         <button type="button" class="link" data-action="pickFolder" aria-describedby="downloadsHint">Use standard picker ${icon("right")}</button>
-      </div>`
+      </details>`
         : ""
     }
+    </div>
     <p role="status" id="importStatus" hidden></p>
     <input id="folderPicker" type="file" webkitdirectory multiple hidden>
     <input id="filesPicker" type="file" multiple hidden>
     <p class="importConsent"><b>Optional AI scans</b> send data directly to OpenAI or Google only after you review and approve what to share.</p>`,
   );
+  if (canDropFolder) enableFileDrop($("#fileDrop"));
   for (const id of ["folderPicker", "filesPicker"]) {
     const input = $("#" + id);
     input.onchange = () => SiftBrowser.add([...input.files]).catch(fail);
@@ -7198,27 +7253,56 @@ function addFolder() {
   )?.setAttribute("aria-describedby", "folderHint");
 }
 
-async function readFolder() {
+function enableFileDrop(zone) {
+  zone.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    if (!event.dataTransfer.types.includes("Files")) {
+      event.dataTransfer.dropEffect = "none";
+      return;
+    }
+    event.dataTransfer.dropEffect = "copy";
+    zone.classList.add("dragging");
+  });
+  zone.addEventListener("dragleave", () => zone.classList.remove("dragging"));
+  zone.addEventListener("drop", (event) => {
+    event.preventDefault();
+    zone.classList.remove("dragging");
+    if (zone.closest("[hidden]")) return;
+    // Capture every handle during the drop event, before the first await.
+    const pending = [...event.dataTransfer.items]
+      .filter((item) => item.kind === "file")
+      .map(async (item) => item.getAsFileSystemHandle());
+    if (!pending.length)
+      return fail(Error("Drop files or folders from your device."));
+    readSelection(pending).catch(fail);
+  });
+}
+
+async function readSelection(dropped) {
   const output = $("#importStatus");
-  const actions = $("#importActions");
+  const actions = $("#importChoices");
   const active = () => modal.open && output.isConnected;
   $("#formError").textContent = "";
   try {
-    const directory = await window.showDirectoryPicker({ mode: "read" });
+    const handles = dropped
+      ? await Promise.all(dropped)
+      : [await window.showDirectoryPicker({ mode: "read" })];
+    if (handles.some((handle) => !handle))
+      throw Error("Unable to read this selection. Try Choose files.");
     if (!active()) return;
     actions.hidden = true;
     output.hidden = false;
-    output.textContent = "Reading this folder locally…";
-    await SiftBrowser.addDirectory(directory, active, (count) => {
+    output.textContent = "Reading locally…";
+    await SiftBrowser.addHandles(handles, active, (count) => {
       output.textContent = "Reading locally · " + plural(count);
     });
   } catch (error) {
-    if (!active() || error.name === "AbortError") return;
+    if (!active() || (!dropped && error.name === "AbortError")) return;
     if (error instanceof DOMException) {
       fail(
         Error(
-          $("#downloadsPicker")
-            ? "Sift couldn’t open this folder. Try the standard picker or choose individual files."
+          dropped
+            ? "Your browser couldn’t open this selection. Open Downloads and drag the files inside it, or use Choose files."
             : "Sift couldn’t read this folder. Choose individual files or try another folder.",
         ),
       );
@@ -7549,7 +7633,7 @@ async function action(a) {
       break;
     case "readFolder":
       // Keep the dialog close button available while walking a large folder.
-      readFolder().catch(fail);
+      readSelection().catch(fail);
       break;
     case "pickFolder":
       $("#formError").textContent = "";

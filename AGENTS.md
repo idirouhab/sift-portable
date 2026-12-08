@@ -22,7 +22,7 @@ For real files, choose **Add files** and select a few non-sensitive examples. Si
 
 ## Show where data goes
 
-If Chrome gives a system-files warning for Downloads, tell the user to cancel the warning and choose **Add files → Use standard picker → Downloads**. If that option is unavailable, suggest **Choose files** inside Downloads or a subfolder. Browser restrictions can apply to the folder itself. No files need to be removed or moved.
+For Downloads, recommend **Add files**, then opening Downloads in Finder or File Explorer and dragging the selected contents into **Drop files and folders here**. Use **⌘A** or **Ctrl+A** to select all visible items. Chrome can restrict the Downloads folder itself even when dragged. Dropping its contents uses neither folder picker. If dragging is unavailable, suggest **Choose files** inside Downloads. No files need to be removed or moved.
 
 If someone asks about an “Upload” prompt, explain the two steps separately. **Add files** reads the selection locally, including subfolders. Sift requests read-only access with `showDirectoryPicker()` where available. Other browsers may label their folder confirmation “Upload”. Users can choose individual files to limit access. Only the separate AI review authorizes sending data to the displayed provider. For the exact destination, see `endpoints` in `src/browser.js` and `updateBatch()` in `src/app.js`.
 

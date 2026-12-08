@@ -44,9 +44,11 @@ Open this repository in Codex and ask in your own language. [AGENTS.md](AGENTS.m
 
 ## How do I open Downloads?
 
-In **Add files**, choose **Use standard picker** under **Opening Downloads?** and select your Downloads folder. If you already see a system-files warning, cancel that dialog first. Chrome can restrict the Downloads folder itself, even when it contains only ordinary files. You don’t need to move or delete anything.
+1. In Sift, choose **Add files**. Leave the drop area open.
+2. Open **Downloads** in Finder or File Explorer. Select the files and subfolders you want. To select everything visible, press **⌘A** on Mac or **Ctrl+A** on Windows.
+3. Drag the selection to **Drop files and folders here**. Sift reads the selected items locally, including files inside the subfolders. This route uses neither folder picker.
 
-If the standard picker is already the default, use **Choose folder**. If your browser still blocks the folder, use **Choose files** to select several files inside Downloads or choose a subfolder.
+Chrome can restrict access to the Downloads folder itself, even when it contains only ordinary files. If dragging is unavailable, use **Choose files** inside Downloads. The standard folder picker is also available under **Folder picker blocked?** in supported browsers.
 
 ## Why does my browser say “Upload”?
 

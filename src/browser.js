@@ -124,13 +124,11 @@ const SiftBrowser = (() => {
     );
 
   // Only keep File snapshots and relative paths. Never persist directory handles.
-  async function addDirectory(root, active, progress) {
+  async function addHandles(handles, active, progress) {
     ensureIdle();
-    if (skipEntry(root.name))
-      throw Error("Choose a visible folder with files.");
     const entries = [];
     let skipped = 0;
-    async function walk(directory, base) {
+    async function walk(children, base) {
       const pending = [];
       async function flush() {
         const files = await Promise.all(pending.splice(0));
@@ -140,14 +138,15 @@ const SiftBrowser = (() => {
         }
         if (active()) progress(entries.length);
       }
-      for await (const handle of directory.values()) {
+      for await (const handle of children) {
         if (!active()) return;
         if (skipEntry(handle.name)) continue;
-        const path = base + "/" + handle.name;
+        // An empty path denotes a loose file, as with the multiple-file picker.
+        const path = base ? base + "/" + handle.name : "";
         if (handle.kind === "directory") {
           await flush();
           if (!active()) return;
-          await walk(handle, path);
+          await walk(handle.values(), path || handle.name);
         } else {
           pending.push(
             handle.getFile().then(
@@ -160,13 +159,13 @@ const SiftBrowser = (() => {
       }
       if (active()) await flush();
     }
-    await walk(root, root.name);
+    await walk(handles, "");
     if (!active()) return;
     if (!entries.length && skipped)
       throw Error(
         "Sift couldn’t read these files. Choose individual files or another folder.",
       );
-    await importFiles(entries, root.name, skipped);
+    await importFiles(entries, skipped);
   }
 
   async function add(chosen) {
@@ -177,10 +176,10 @@ const SiftBrowser = (() => {
     const visible = entries.filter(
       ({ file, path }) => !(path || file.name).split("/").some(skipEntry),
     );
-    await importFiles(visible, visible[0]?.path.split("/")[0]);
+    await importFiles(visible);
   }
 
-  async function importFiles(valid, folder, skipped = 0) {
+  async function importFiles(valid, skipped = 0) {
     ensureIdle();
     if (busyImport) return;
     if (!valid.length)
@@ -188,12 +187,15 @@ const SiftBrowser = (() => {
     busyImport = true;
     try {
       if (db.demo) db = { ...db, demo: false, roots: [], files: [] };
-      const root = folder || "Selected files";
-      const other = db.files.filter((f) => !folder || f.root !== root);
+      const folders = new Set();
+      const roots = new Set();
       const old = new Map(db.files.map((f) => [f.path, f]));
       const seen = new Set(),
         added = [];
       for (const { file, path: relative } of valid) {
+        const root = relative ? relative.split("/")[0] : "Selected files";
+        roots.add(root);
+        if (relative) folders.add(root);
         const path = relative || root + "/" + file.name;
         if (seen.has(path)) continue;
         seen.add(path);
@@ -224,10 +226,14 @@ const SiftBrowser = (() => {
         added.push(f);
         event(f, prev ? "Read again" : "Added to Sift");
       }
-      db.files = [...added, ...other.filter((f) => !seen.has(f.path))];
+      // Replace refreshed folder snapshots, but retain unrelated loose files.
+      db.files = [
+        ...added,
+        ...db.files.filter((f) => !folders.has(f.root) && !seen.has(f.path)),
+      ];
       db.roots = [
-        { path: root, scanned: now(), warning: "" },
-        ...db.roots.filter((r) => r.path !== root),
+        ...Array.from(roots, (path) => ({ path, scanned: now(), warning: "" })),
+        ...db.roots.filter((r) => !roots.has(r.path)),
       ];
       prune();
       await resetView();
@@ -733,5 +739,5 @@ const SiftBrowser = (() => {
         throw Error("This action requires the desktop app.");
     }
   }
-  return { api, add, addDirectory, remove, endpoints };
+  return { api, add, addHandles, remove, endpoints };
 })();

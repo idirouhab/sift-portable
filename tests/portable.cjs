@@ -163,6 +163,7 @@ const { chromium } = require("playwright"),
         await page.setViewportSize({ width: 390, height: 844 });
         await click(".mast [data-action=add]");
         if (native) {
+          await click("#downloadsPicker summary");
           assert.match(
             await loc("#downloadsHint").innerText(),
             /Downloads.*“Upload”/,
@@ -196,6 +197,79 @@ const { chromium } = require("playwright"),
         await page.reload();
         await loc("#cards .film").first().waitFor();
       }
+      // Exercise Chromium's drop event with a real directory, including
+      // more than 100 files and a nested directory.
+      await page.setViewportSize({ width: 1440, height: 940 });
+      for (let i = 0; i < 105; i++)
+        fs.writeFileSync(path.join(downloads, `item-${i}.txt`), "Sample " + i);
+      const cdp = await page.context().newCDPSession(page);
+      let chooserOpened = false;
+      page.on("filechooser", () => {
+        chooserOpened = true;
+      });
+      await page.evaluate(() => {
+        window.pickerAttempts = 0;
+        window.showDirectoryPicker = async () => {
+          window.pickerAttempts++;
+          throw new DOMException("Blocked", "AbortError");
+        };
+      });
+      await click(".mast [data-action=add]");
+      await loc("#fileDrop").waitFor();
+      await capture("drop-folder");
+      async function drop(files) {
+        const bounds = await loc("#fileDrop").boundingBox();
+        for (const type of ["dragEnter", "dragOver", "drop"])
+          await cdp.send("Input.dispatchDragEvent", {
+            type,
+            x: bounds.x + bounds.width / 2,
+            y: bounds.y + bounds.height / 2,
+            data: { items: [], files, dragOperationsMask: 1 },
+          });
+        await loc("#modal").waitFor({ state: "hidden" });
+      }
+      // Drag the contents rather than asking for access to the special folder.
+      await drop(
+        fs
+          .readdirSync(downloads)
+          .filter((name) => !name.startsWith("."))
+          .map((name) => path.join(downloads, name)),
+      );
+      const paths = await page.evaluate(async () =>
+        (await SiftBrowser.api("library")).files.map((f) => f.path),
+      );
+      assert.equal(paths.length, 107);
+      assert(paths.includes("Nested/local.txt"));
+      assert(paths.includes("Selected files/receipt.txt"));
+      assert(paths.includes("Selected files/item-104.txt"));
+      await click(".mast [data-action=add]");
+      await drop([
+        path.join(downloads, "item-1.txt"),
+        path.join(downloads, "item-2.txt"),
+      ]);
+      assert.equal(
+        await page.evaluate(
+          async () => (await SiftBrowser.api("library")).files.length,
+        ),
+        107,
+      );
+      await click(".mast [data-action=add]");
+      await drop([downloads]);
+      const all = await page.evaluate(async () =>
+        (await SiftBrowser.api("library")).files.map((f) => f.path),
+      );
+      assert.equal(all.length, 214);
+      assert(all.includes("Downloads/Nested/local.txt"));
+      assert(!all.includes("Downloads/.hidden"));
+      assert.equal(chooserOpened, false);
+      assert.equal(await page.evaluate(() => window.pickerAttempts), 0);
+      assert.equal(calls.length, 0);
+      await cdp.detach();
+      await page.reload();
+      await loc("#cards .film").first().waitFor();
+      console.log(
+        "Dropped 107 loose and nested files, refreshed loose files and imported a folder without opening either picker",
+      );
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

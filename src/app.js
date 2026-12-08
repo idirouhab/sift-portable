@@ -810,6 +810,9 @@ function addFolder() {
   const readOnlyPicker =
     window.isSecureContext && typeof window.showDirectoryPicker === "function";
   const standardPicker = "webkitdirectory" in document.createElement("input");
+  const canDropFolder =
+    typeof DataTransferItem !== "undefined" &&
+    typeof DataTransferItem.prototype.getAsFileSystemHandle === "function";
   const folderHint = readOnlyPicker
     ? "Sift gets read-only access to the files and subfolders you select."
     : standardPicker
@@ -821,6 +824,16 @@ function addFolder() {
       <strong>${icon("shield")}Nothing is uploaded when you add files</strong>
       <p>Previews, filters and PDF searches run on this device.</p>
     </div>
+    <div id="importChoices">
+    ${
+      canDropFolder
+        ? `<div id="fileDrop">
+      ${icon("folder")}
+      <strong>Drop files and folders here</strong>
+      <span>Open Downloads in Finder or File Explorer, select the items you want, then drag them here.</span>
+    </div>`
+        : ""
+    }
     <p id="folderHint">${folderHint}</p>
     <div class="actions wrap" id="importActions">
       ${readOnlyPicker || standardPicker ? button(readOnlyPicker ? "readFolder" : "pickFolder", "Choose folder", "folder", "primary") : ""}
@@ -829,18 +842,20 @@ function addFolder() {
     ${
       readOnlyPicker && standardPicker
         ? `
-      <div id="downloadsPicker">
-        <strong>Opening Downloads?</strong>
-        <p id="downloadsHint">Chrome may block this folder. Use the standard picker and select Downloads. If it says “Upload”, Sift still reads the files locally.</p>
+      <details id="downloadsPicker">
+        <summary>Folder picker blocked?</summary>
+        <p id="downloadsHint">Try selecting the contents of Downloads. The standard folder picker may say “Upload”, but Sift reads the files locally.</p>
         <button type="button" class="link" data-action="pickFolder" aria-describedby="downloadsHint">Use standard picker ${icon("right")}</button>
-      </div>`
+      </details>`
         : ""
     }
+    </div>
     <p role="status" id="importStatus" hidden></p>
     <input id="folderPicker" type="file" webkitdirectory multiple hidden>
     <input id="filesPicker" type="file" multiple hidden>
     <p class="importConsent"><b>Optional AI scans</b> send data directly to OpenAI or Google only after you review and approve what to share.</p>`,
   );
+  if (canDropFolder) enableFileDrop($("#fileDrop"));
   for (const id of ["folderPicker", "filesPicker"]) {
     const input = $("#" + id);
     input.onchange = () => SiftBrowser.add([...input.files]).catch(fail);
@@ -850,27 +865,56 @@ function addFolder() {
   )?.setAttribute("aria-describedby", "folderHint");
 }
 
-async function readFolder() {
+function enableFileDrop(zone) {
+  zone.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    if (!event.dataTransfer.types.includes("Files")) {
+      event.dataTransfer.dropEffect = "none";
+      return;
+    }
+    event.dataTransfer.dropEffect = "copy";
+    zone.classList.add("dragging");
+  });
+  zone.addEventListener("dragleave", () => zone.classList.remove("dragging"));
+  zone.addEventListener("drop", (event) => {
+    event.preventDefault();
+    zone.classList.remove("dragging");
+    if (zone.closest("[hidden]")) return;
+    // Capture every handle during the drop event, before the first await.
+    const pending = [...event.dataTransfer.items]
+      .filter((item) => item.kind === "file")
+      .map(async (item) => item.getAsFileSystemHandle());
+    if (!pending.length)
+      return fail(Error("Drop files or folders from your device."));
+    readSelection(pending).catch(fail);
+  });
+}
+
+async function readSelection(dropped) {
   const output = $("#importStatus");
-  const actions = $("#importActions");
+  const actions = $("#importChoices");
   const active = () => modal.open && output.isConnected;
   $("#formError").textContent = "";
   try {
-    const directory = await window.showDirectoryPicker({ mode: "read" });
+    const handles = dropped
+      ? await Promise.all(dropped)
+      : [await window.showDirectoryPicker({ mode: "read" })];
+    if (handles.some((handle) => !handle))
+      throw Error("Unable to read this selection. Try Choose files.");
     if (!active()) return;
     actions.hidden = true;
     output.hidden = false;
-    output.textContent = "Reading this folder locally…";
-    await SiftBrowser.addDirectory(directory, active, (count) => {
+    output.textContent = "Reading locally…";
+    await SiftBrowser.addHandles(handles, active, (count) => {
       output.textContent = "Reading locally · " + plural(count);
     });
   } catch (error) {
-    if (!active() || error.name === "AbortError") return;
+    if (!active() || (!dropped && error.name === "AbortError")) return;
     if (error instanceof DOMException) {
       fail(
         Error(
-          $("#downloadsPicker")
-            ? "Sift couldn’t open this folder. Try the standard picker or choose individual files."
+          dropped
+            ? "Your browser couldn’t open this selection. Open Downloads and drag the files inside it, or use Choose files."
             : "Sift couldn’t read this folder. Choose individual files or try another folder.",
         ),
       );
@@ -1201,7 +1245,7 @@ async function action(a) {
       break;
     case "readFolder":
       // Keep the dialog close button available while walking a large folder.
-      readFolder().catch(fail);
+      readSelection().catch(fail);
       break;
     case "pickFolder":
       $("#formError").textContent = "";

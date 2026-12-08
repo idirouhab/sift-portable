@@ -75,6 +75,100 @@ const { chromium } = require("playwright"),
       false,
     );
     await page.setViewportSize({ width: 1440, height: 940 });
+    // Mock only the OS picker. The actual importer, gallery and network guard run.
+    await page.evaluate(() => {
+      window.showDirectoryPicker = async (options) => {
+        window.pickerMode = options.mode;
+        if (window.cancelFolder)
+          throw new DOMException("Cancelled", "AbortError");
+        if (window.denyFolder)
+          throw new DOMException("Denied", "NotAllowedError");
+        const file = (name) => ({
+          name,
+          kind: "file",
+          async getFile() {
+            return new File(["Example"], name, { type: "text/plain" });
+          },
+        });
+        const folder = (name, children) => ({
+          name,
+          kind: "directory",
+          async *values() {
+            yield* children;
+          },
+        });
+        return folder("Sample", [
+          file("notes.txt"),
+          folder("Nested", [file("notes.txt")]),
+          folder(".private", [file("ignored.txt")]),
+          folder("vendor", [file("skip.txt")]),
+        ]);
+      };
+    });
+    await click(".mast [data-action=add]");
+    assert.match(
+      await loc(".importPrivacy").innerText(),
+      /Nothing is uploaded/,
+    );
+    assert.match(await loc("#folderHint").innerText(), /read-only/);
+    await capture("read-only");
+    await page.evaluate(() => (window.cancelFolder = true));
+    await click('[data-action="readFolder"]');
+    assert.equal(await page.evaluate(() => window.pickerMode), "read");
+    assert.equal(await loc("#cards .film").count(), 16);
+    assert.equal(await loc("#formError").innerText(), "");
+    await page.evaluate(() => {
+      window.cancelFolder = false;
+      window.denyFolder = true;
+    });
+    await click('[data-action="readFolder"]');
+    await loc("#formError:not(:empty)").waitFor();
+    assert.equal(await loc("#cards .film").count(), 16);
+    await page.evaluate(() => (window.denyFolder = false));
+    await click('[data-action="readFolder"]');
+    await loc("#modal").waitFor({ state: "hidden" });
+    assert.deepEqual(
+      await page.evaluate(async () =>
+        (await SiftBrowser.api("library")).files.map((x) => x.path).sort(),
+      ),
+      ["Sample/Nested/notes.txt", "Sample/notes.txt"],
+    );
+    assert.equal(calls.length, 0);
+    await page.reload();
+    await loc("#cards .film").first().waitFor();
+    // Exercise the file-input fallback with a real, temporary folder.
+    await page.evaluate(() => {
+      window.showDirectoryPicker = undefined;
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await click(".mast [data-action=add]");
+    assert.match(await loc("#folderHint").innerText(), /“Upload”/);
+    await capture("folder-fallback");
+    const tmp = fs.mkdtempSync(
+      path.join(require("node:os").tmpdir(), "sift-test-"),
+    );
+    try {
+      fs.mkdirSync(path.join(tmp, "Nested"));
+      fs.writeFileSync(path.join(tmp, "Nested", "local.txt"), "Local example");
+      fs.writeFileSync(path.join(tmp, ".hidden"), "Excluded");
+      const chooser = page.waitForEvent("filechooser");
+      await click('[data-action="pickFolder"]');
+      await (await chooser).setFiles(tmp);
+      await loc("#modal").waitFor({ state: "hidden" });
+      const paths = await page.evaluate(async () =>
+        (await SiftBrowser.api("library")).files.map((f) => f.path),
+      );
+      assert.deepEqual(paths, [path.basename(tmp) + "/Nested/local.txt"]);
+      assert.equal(calls.length, 0);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+    await page.setViewportSize({ width: 1440, height: 940 });
+    await page.reload();
+    await loc("#cards .film").first().waitFor();
+    console.log(
+      "Read-only folder import, cancellation, denial and fallback OK",
+    );
     await click(".mast [data-action=settings]");
     await click("[data-key=gemini]");
     assert.equal(
@@ -152,7 +246,15 @@ const { chromium } = require("playwright"),
     await fill("#briefInput", "Find housing records");
     await click("[data-scan=start]");
     assert.equal(calls.length, 0);
+    await loc("#provider").selectOption("gemini");
+    assert.equal(
+      await loc(".scanDestination b").innerText(),
+      "generativelanguage.googleapis.com",
+    );
+    await click("#consent");
     await loc("#provider").selectOption("openai");
+    assert.equal(await loc(".scanDestination b").innerText(), "api.openai.com");
+    assert.equal(await loc("#consent").isChecked(), false);
     assert.equal(
       await loc("#keyEntry a").getAttribute("href"),
       "https://platform.openai.com/api-keys",
@@ -161,6 +263,8 @@ const { chromium } = require("playwright"),
     await click(".extraChecks summary");
     await fill("#questions", "Is it an official letter?");
     await fill("#batchKey", "test-only");
+    await click("[data-action=startChecks]");
+    assert.match(await loc("#formError").innerText(), /tick the box/);
     assert.equal(calls.length, 0);
     await click("#consent");
     await click("[data-action=startChecks]");

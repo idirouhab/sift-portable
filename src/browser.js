@@ -117,36 +117,84 @@ const SiftBrowser = (() => {
     await go("all");
     if (!db.demo) checkDuplicates().catch(fail);
   }
+  const skipEntry = (name) =>
+    name.startsWith(".") ||
+    /^(node_modules|__pycache__|vendor)$|\.(app|bundle|photoslibrary)$/i.test(
+      name,
+    );
+
+  // Only keep File snapshots and relative paths. Never persist directory handles.
+  async function addDirectory(root, active, progress) {
+    ensureIdle();
+    if (skipEntry(root.name))
+      throw Error("Choose a visible folder with files.");
+    const entries = [];
+    let skipped = 0;
+    async function walk(directory, base) {
+      const pending = [];
+      async function flush() {
+        const files = await Promise.all(pending.splice(0));
+        for (const entry of files) {
+          if (entry) entries.push(entry);
+          else skipped++;
+        }
+        if (active()) progress(entries.length);
+      }
+      for await (const handle of directory.values()) {
+        if (!active()) return;
+        if (skipEntry(handle.name)) continue;
+        const path = base + "/" + handle.name;
+        if (handle.kind === "directory") {
+          await flush();
+          if (!active()) return;
+          await walk(handle, path);
+        } else {
+          pending.push(
+            handle.getFile().then(
+              (file) => ({ file, path }),
+              () => null,
+            ),
+          );
+          if (pending.length === 16) await flush();
+        }
+      }
+      if (active()) await flush();
+    }
+    await walk(root, root.name);
+    if (!active()) return;
+    if (!entries.length && skipped)
+      throw Error(
+        "Sift couldn’t read these files. Choose individual files or another folder.",
+      );
+    await importFiles(entries, root.name, skipped);
+  }
+
   async function add(chosen) {
+    const entries = chosen.map((file) => ({
+      file,
+      path: file.webkitRelativePath || "",
+    }));
+    const visible = entries.filter(
+      ({ file, path }) => !(path || file.name).split("/").some(skipEntry),
+    );
+    await importFiles(visible, visible[0]?.path.split("/")[0]);
+  }
+
+  async function importFiles(valid, folder, skipped = 0) {
     ensureIdle();
     if (busyImport) return;
-    const valid = chosen.filter(
-      (f) =>
-        !(f.webkitRelativePath || f.name)
-          .split("/")
-          .some(
-            (part) =>
-              part.startsWith(".") ||
-              /^(node_modules|__pycache__|vendor)$|\.(app|bundle|photoslibrary)$/i.test(
-                part,
-              ),
-          ),
-    );
     if (!valid.length)
       throw Error("No visible files found. Choose another selection.");
     busyImport = true;
     try {
       if (db.demo) db = { ...db, demo: false, roots: [], files: [] };
-      const root =
-        valid[0].webkitRelativePath?.split("/")[0] || "Selected files";
-      const other = db.files.filter(
-        (f) => f.root !== root || !valid[0].webkitRelativePath,
-      );
+      const root = folder || "Selected files";
+      const other = db.files.filter((f) => !folder || f.root !== root);
       const old = new Map(db.files.map((f) => [f.path, f]));
       const seen = new Set(),
         added = [];
-      for (const file of valid) {
-        const path = file.webkitRelativePath || root + "/" + file.name;
+      for (const { file, path: relative } of valid) {
+        const path = relative || root + "/" + file.name;
         if (seen.has(path)) continue;
         seen.add(path);
         const prev = old.get(path);
@@ -183,7 +231,13 @@ const SiftBrowser = (() => {
       ];
       prune();
       await resetView();
-      toast(plural(added.length) + " added to this tab.");
+      toast(
+        plural(added.length) +
+          " added locally." +
+          (skipped
+            ? " Skipped " + plural(skipped) + " that couldn’t be read."
+            : ""),
+      );
     } finally {
       busyImport = false;
     }
@@ -405,6 +459,10 @@ const SiftBrowser = (() => {
     }
     return { matches, partial, checked: files.length, total: files.length };
   }
+  const endpoints = Object.freeze({
+    openai: "https://api.openai.com/v1/decisions",
+    gemini: "https://generativelanguage.googleapis.com/v1beta/decisions",
+  });
   async function score(f, j, key, questions, signal) {
     const evidence = { filename: f.name, type: f.kind, bytes: f.size };
     let img = null;
@@ -468,9 +526,7 @@ const SiftBrowser = (() => {
         };
     if (signal.aborted) throw Error("Stopped");
     j.calls++;
-    const url = open
-      ? "https://api.openai.com/v1/decisions"
-      : "https://generativelanguage.googleapis.com/v1beta/decisions";
+    const url = endpoints[j.provider];
     const fatal = (msg) => Object.assign(Error(msg), { fatal: true });
     let answers;
     try {
@@ -677,5 +733,5 @@ const SiftBrowser = (() => {
         throw Error("This action requires the desktop app.");
     }
   }
-  return { api, add, remove };
+  return { api, add, addDirectory, remove, endpoints };
 })();

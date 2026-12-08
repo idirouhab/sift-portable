@@ -1464,3 +1464,38 @@ progress::-webkit-progress-value {
   color: var(--blue);
   cursor: pointer;
 }
+
+.importPrivacy {
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #edf8f3;
+  color: #15583f;
+}
+.importPrivacy strong {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+}
+.importPrivacy p {
+  margin: 4px 0 0 26px;
+  color: #30644f;
+}
+#folderHint {
+  margin: 16px 0;
+  color: #424e63;
+}
+.importConsent {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  margin: 18px 0 0;
+}
+.importConsent b {
+  color: #3a485e;
+}
+.scanDestination {
+  overflow-wrap: anywhere;
+}
+#modal #importStatus {
+  color: #15583f;
+}

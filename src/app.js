@@ -807,21 +807,70 @@ function combineDialog() {
 function addFolder() {
   if (status.job?.running)
     return toast("Stop the current scan before adding files.");
+  const readOnlyPicker =
+    window.isSecureContext && typeof window.showDirectoryPicker === "function";
+  const standardPicker = "webkitdirectory" in document.createElement("input");
+  const folderHint = readOnlyPicker
+    ? "Choosing a folder gives Sift read-only access to its files and subfolders. You can also choose individual files."
+    : standardPicker
+      ? "Your browser may say “Upload” when you choose a folder. In Sift, this lets the tab read files in that folder and its subfolders."
+      : "Choose the files you want to preview in this tab.";
   dialog(
     "Add files",
-    `<p>Choose files or a folder from your laptop. Adding files keeps them in this tab.</p>
-    <div class="actions spaced">${button("pickFolder", "Choose folder", "folder", "primary")}${button("pickFiles", "Choose files", "plus")}</div>
+    `<div class="importPrivacy">
+      <strong>${icon("shield")}Nothing is uploaded when you add files</strong>
+      <p>Previews, filters and PDF searches run on this device.</p>
+    </div>
+    <p id="folderHint">${folderHint}</p>
+    <div class="actions wrap" id="importActions">
+      ${readOnlyPicker || standardPicker ? button(readOnlyPicker ? "readFolder" : "pickFolder", "Choose folder", "folder", "primary") : ""}
+      ${button("pickFiles", "Choose files", "plus", readOnlyPicker || standardPicker ? "" : "primary")}
+    </div>
+    <p role="status" id="importStatus" hidden></p>
     <input id="folderPicker" type="file" webkitdirectory multiple hidden>
     <input id="filesPicker" type="file" multiple hidden>
-    <div class="notice spaced">${icon("shield")}<b>Private to this tab</b><p>Only an AI scan you approve sends data to your provider. Reloading clears this tab. Your originals stay on disk.</p></div>`,
+    <p class="importConsent"><b>Optional AI scans</b> send data directly to OpenAI or Google only after you review and approve what to share.</p>`,
   );
   for (const id of ["folderPicker", "filesPicker"]) {
     const input = $("#" + id);
     input.onchange = () => SiftBrowser.add([...input.files]).catch(fail);
   }
-  if (!("webkitdirectory" in $("#folderPicker")))
-    $('[data-action="pickFolder"]').hidden = true;
+  $(
+    '#importActions [data-action="readFolder"], #importActions [data-action="pickFolder"]',
+  )?.setAttribute("aria-describedby", "folderHint");
 }
+
+async function readFolder() {
+  const output = $("#importStatus");
+  const actions = $("#importActions");
+  const active = () => modal.open && output.isConnected;
+  $("#formError").textContent = "";
+  try {
+    const directory = await window.showDirectoryPicker({ mode: "read" });
+    if (!active()) return;
+    actions.hidden = true;
+    output.hidden = false;
+    output.textContent = "Reading this folder locally…";
+    await SiftBrowser.addDirectory(directory, active, (count) => {
+      output.textContent = "Reading locally · " + plural(count);
+    });
+  } catch (error) {
+    if (!active() || error.name === "AbortError") return;
+    if (error instanceof DOMException) {
+      fail(
+        Error(
+          "Sift couldn’t read this folder. Choose individual files or try another folder.",
+        ),
+      );
+    } else fail(error);
+  } finally {
+    if (active()) {
+      actions.hidden = false;
+      output.hidden = true;
+    }
+  }
+}
+
 const decisionAPI = {
   openai: "OpenAI Decisions API",
   gemini: "Google Gemini Decisions API",
@@ -1017,6 +1066,7 @@ function updateBatch(keyChanged = false) {
   const skipped = scope.length - files.length;
   $("#disclosure").innerHTML =
     `<div class="notice spaced"><b>${plural(files.length)} · Up to ${plural(files.length, "billable request")}</b>
+ <p class="scanDestination">Sent directly to <b>${new URL(SiftBrowser.endpoints[provider]).hostname}</b> on approval.</p>
  <p>${previews ? "Includes the filename, type, size and a preview. This can be an image, the first PDF page, one video frame or up to 4 KB of text." : "Sends only the filename, type and size for each file."} ${skipped ? `${plural(skipped)} without previews will be skipped.` : ""}</p>
  <details><summary>Review files to send</summary><div class="scrollbox">${files.map((x) => `<div>${h(x.path)}</div>`).join("")}</div></details></div>
  <label class="checkline"><input type="checkbox" id="consent">Send my questions and the file data above to ${decisionAPI[provider]}.</label>`;
@@ -1136,6 +1186,10 @@ async function action(a) {
       break;
     case "add":
       addFolder();
+      break;
+    case "readFolder":
+      // Keep the dialog close button available while walking a large folder.
+      readFolder().catch(fail);
       break;
     case "pickFolder":
       $("#folderPicker").click();

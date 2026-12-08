@@ -42,6 +42,12 @@ Open this repository in Codex and ask in your own language. [AGENTS.md](AGENTS.m
 - “Why does ‘keep only PDFs’ run locally while ‘find travel receipts’ asks for a key?”
 - “Show me the Decisions API request for a fictional receipt and explain each field.”
 
+## Why does my browser say “Upload”?
+
+**Adding files sends nothing online.** Sift requests read-only access to the folder you choose, including its subfolders. Some browsers use a standard folder picker that says “Upload”. In Sift, confirming it lets the tab read your selection locally. Use **Choose files** to give the tab access to individual files instead.
+
+Previews, file filters and PDF text search run on your device. An AI scan has a separate review step. It shows the files, the data to send and the destination, either OpenAI (`api.openai.com`) or Google (`generativelanguage.googleapis.com`). Only approve a scan if you’re comfortable sharing that information with the selected provider.
+
 ## Files and keys
 
 - Sift reads a snapshot of the selection. Add the folder again to see changes. Removing files from the app leaves originals on disk.

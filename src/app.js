@@ -811,7 +811,7 @@ function addFolder() {
     window.isSecureContext && typeof window.showDirectoryPicker === "function";
   const standardPicker = "webkitdirectory" in document.createElement("input");
   const folderHint = readOnlyPicker
-    ? "Choosing a folder gives Sift read-only access to its files and subfolders. You can also choose individual files."
+    ? "Sift gets read-only access to the files and subfolders you select."
     : standardPicker
       ? "Your browser may say “Upload” when you choose a folder. In Sift, this lets the tab read files in that folder and its subfolders."
       : "Choose the files you want to preview in this tab.";
@@ -826,6 +826,16 @@ function addFolder() {
       ${readOnlyPicker || standardPicker ? button(readOnlyPicker ? "readFolder" : "pickFolder", "Choose folder", "folder", "primary") : ""}
       ${button("pickFiles", "Choose files", "plus", readOnlyPicker || standardPicker ? "" : "primary")}
     </div>
+    ${
+      readOnlyPicker && standardPicker
+        ? `
+      <div id="downloadsPicker">
+        <strong>Opening Downloads?</strong>
+        <p id="downloadsHint">Chrome may block this folder. Use the standard picker and select Downloads. If it says “Upload”, Sift still reads the files locally.</p>
+        <button type="button" class="link" data-action="pickFolder" aria-describedby="downloadsHint">Use standard picker ${icon("right")}</button>
+      </div>`
+        : ""
+    }
     <p role="status" id="importStatus" hidden></p>
     <input id="folderPicker" type="file" webkitdirectory multiple hidden>
     <input id="filesPicker" type="file" multiple hidden>
@@ -859,7 +869,9 @@ async function readFolder() {
     if (error instanceof DOMException) {
       fail(
         Error(
-          "Sift couldn’t read this folder. Choose individual files or try another folder.",
+          $("#downloadsPicker")
+            ? "Sift couldn’t open this folder. Try the standard picker or choose individual files."
+            : "Sift couldn’t read this folder. Choose individual files or try another folder.",
         ),
       );
     } else fail(error);
@@ -1192,6 +1204,8 @@ async function action(a) {
       readFolder().catch(fail);
       break;
     case "pickFolder":
+      $("#formError").textContent = "";
+      $("#folderPicker").value = "";
       $("#folderPicker").click();
       break;
     case "pickFiles":

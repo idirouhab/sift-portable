@@ -22,6 +22,8 @@ For real files, choose **Add files** and select a few non-sensitive examples. Si
 
 ## Show where data goes
 
+If Chrome gives a system-files warning for Downloads, tell the user to cancel the warning and choose **Add files → Use standard picker → Downloads**. If that option is unavailable, suggest **Choose files** inside Downloads or a subfolder. Browser restrictions can apply to the folder itself. No files need to be removed or moved.
+
 If someone asks about an “Upload” prompt, explain the two steps separately. **Add files** reads the selection locally, including subfolders. Sift requests read-only access with `showDirectoryPicker()` where available. Other browsers may label their folder confirmation “Upload”. Users can choose individual files to limit access. Only the separate AI review authorizes sending data to the displayed provider. For the exact destination, see `endpoints` in `src/browser.js` and `updateBatch()` in `src/app.js`.
 
 `SiftBrowser.api()` in `src/browser.js` handles actions inside the tab. For an approved AI scan, `run()` reuses matching scores and passes missing questions to `score()`. That function builds the provider-specific payload and calls `fetch()` directly. If asked for a payload, show a small example with a fictional filename and omit credentials and image bytes. Check the current model settings in `src/sample.js`.

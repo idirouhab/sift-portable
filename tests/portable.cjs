@@ -136,36 +136,70 @@ const { chromium } = require("playwright"),
     assert.equal(calls.length, 0);
     await page.reload();
     await loc("#cards .film").first().waitFor();
-    // Exercise the file-input fallback with a real, temporary folder.
-    await page.evaluate(() => {
-      window.showDirectoryPicker = undefined;
-    });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await click(".mast [data-action=add]");
-    assert.match(await loc("#folderHint").innerText(), /“Upload”/);
-    await capture("folder-fallback");
+    // The standard picker must also be reachable when Chrome exposes
+    // showDirectoryPicker but blocks the top-level Downloads folder.
     const tmp = fs.mkdtempSync(
       path.join(require("node:os").tmpdir(), "sift-test-"),
     );
+    const downloads = path.join(tmp, "Downloads");
     try {
-      fs.mkdirSync(path.join(tmp, "Nested"));
-      fs.writeFileSync(path.join(tmp, "Nested", "local.txt"), "Local example");
-      fs.writeFileSync(path.join(tmp, ".hidden"), "Excluded");
-      const chooser = page.waitForEvent("filechooser");
-      await click('[data-action="pickFolder"]');
-      await (await chooser).setFiles(tmp);
-      await loc("#modal").waitFor({ state: "hidden" });
-      const paths = await page.evaluate(async () =>
-        (await SiftBrowser.api("library")).files.map((f) => f.path),
+      fs.mkdirSync(path.join(downloads, "Nested"), { recursive: true });
+      fs.writeFileSync(
+        path.join(downloads, "Nested", "local.txt"),
+        "Local example",
       );
-      assert.deepEqual(paths, [path.basename(tmp) + "/Nested/local.txt"]);
-      assert.equal(calls.length, 0);
+      fs.writeFileSync(path.join(downloads, "receipt.txt"), "Example receipt");
+      fs.writeFileSync(path.join(downloads, ".hidden"), "Excluded");
+      for (const native of [true, false]) {
+        await page.evaluate((native) => {
+          window.pickerAttempts = 0;
+          window.showDirectoryPicker = native
+            ? async () => {
+                window.pickerAttempts++;
+                throw new DOMException("Sensitive directory", "AbortError");
+              }
+            : undefined;
+        }, native);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await click(".mast [data-action=add]");
+        if (native) {
+          assert.match(
+            await loc("#downloadsHint").innerText(),
+            /Downloads.*“Upload”/,
+          );
+          assert(await loc("#downloadsPicker").isVisible());
+          await click('[data-action="readFolder"]');
+          assert.equal(await loc("#cards .film").count(), 16);
+          assert.equal(await loc("#formError").innerText(), "");
+          await capture("downloads");
+        } else {
+          assert.equal(await loc("#downloadsPicker").count(), 0);
+          assert.match(await loc("#folderHint").innerText(), /“Upload”/);
+          await capture("folder-fallback");
+        }
+        const chooser = page.waitForEvent("filechooser");
+        await click('[data-action="pickFolder"]');
+        await (await chooser).setFiles(downloads);
+        await loc("#modal").waitFor({ state: "hidden" });
+        assert.equal(
+          await page.evaluate(() => window.pickerAttempts),
+          native ? 1 : 0,
+        );
+        const paths = await page.evaluate(async () =>
+          (await SiftBrowser.api("library")).files.map((f) => f.path).sort(),
+        );
+        assert.deepEqual(paths, [
+          "Downloads/Nested/local.txt",
+          "Downloads/receipt.txt",
+        ]);
+        assert.equal(calls.length, 0);
+        await page.reload();
+        await loc("#cards .film").first().waitFor();
+      }
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
     await page.setViewportSize({ width: 1440, height: 940 });
-    await page.reload();
-    await loc("#cards .film").first().waitFor();
     console.log(
       "Read-only folder import, cancellation, denial and fallback OK",
     );

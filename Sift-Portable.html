@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
     <meta name="description" content="Preview files and find the ones to keep. Search folders locally or review a batch with the Decisions API." />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mlt7hSMPPggghS/gozoU8XcKvPWWqyhG/XHc2X7Ww7Y=' 'sha256-pK6+H+luLZrzHoShKCQ1oKLMuFDcu/6k4zwL7Sh3UjM=' 'sha256-uKdpjsJxV4YCg1c2QIyPtUIsvU13bY4KQE/hqQoSDK8=' 'sha256-jMpfy3lhIPvCY2fRJqIjgV3QGUS5VRqv3GAxvem9yH0=' 'sha256-+jp75W2UYyShVqlR816DvntE/XeywRwrFhPBjH/BiZM=' blob:; connect-src blob: https://api.openai.com https://generativelanguage.googleapis.com; img-src blob: data:; media-src blob:; worker-src blob:; style-src 'unsafe-inline'; font-src blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mlt7hSMPPggghS/gozoU8XcKvPWWqyhG/XHc2X7Ww7Y=' 'sha256-pK6+H+luLZrzHoShKCQ1oKLMuFDcu/6k4zwL7Sh3UjM=' 'sha256-uKdpjsJxV4YCg1c2QIyPtUIsvU13bY4KQE/hqQoSDK8=' 'sha256-6gQKg3lqrL+rMs5RVUj3HmQJrnRooF8YkC4qP3ntRAY=' 'sha256-+jp75W2UYyShVqlR816DvntE/XeywRwrFhPBjH/BiZM=' blob:; connect-src blob: https://api.openai.com https://generativelanguage.googleapis.com; img-src blob: data:; media-src blob:; worker-src blob:; style-src 'unsafe-inline'; font-src blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
     <title>Sift · File search</title>
     <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSI+CjxwYXRoIGQ9Ik0zIDI2LjcgMTkuOSAxOCAzNyAyNi43IDIwIDM2WiIgZmlsbD0iIzIyM0ZDQyIvPgo8cGF0aCBkPSJNMyAyMCAyMCAxMSAzNyAyMCAyMCAyOS4yWiIgZmlsbD0iIzU0NzdGRiIgc3Ryb2tlPSIjZjZmN2ZhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8cGF0aCBkPSJNMyAxMyAyMCA0IDM3IDEzIDIwIDIyLjNaIiBmaWxsPSIjMjY0RUY5IiBzdHJva2U9IiNmNmY3ZmEiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjwvc3ZnPgo=" />
     <style>:root {
@@ -1494,6 +1494,28 @@ progress::-webkit-progress-value {
 #folderHint {
   margin: 16px 0;
   color: #424e63;
+}
+#downloadsPicker {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f5f7fd;
+  font-size: 13px;
+}
+#downloadsPicker p {
+  margin: 4px 0 8px;
+  color: #424e63;
+}
+#downloadsPicker button {
+  gap: 3px;
+  font-size: 13px;
+}
+#downloadsPicker .ico {
+  width: 15px;
+  height: 15px;
+}
+#importActions[hidden] + #downloadsPicker {
+  display: none;
 }
 .importConsent {
   border-top: 1px solid var(--line);
@@ -7137,7 +7159,7 @@ function addFolder() {
     window.isSecureContext && typeof window.showDirectoryPicker === "function";
   const standardPicker = "webkitdirectory" in document.createElement("input");
   const folderHint = readOnlyPicker
-    ? "Choosing a folder gives Sift read-only access to its files and subfolders. You can also choose individual files."
+    ? "Sift gets read-only access to the files and subfolders you select."
     : standardPicker
       ? "Your browser may say “Upload” when you choose a folder. In Sift, this lets the tab read files in that folder and its subfolders."
       : "Choose the files you want to preview in this tab.";
@@ -7152,6 +7174,16 @@ function addFolder() {
       ${readOnlyPicker || standardPicker ? button(readOnlyPicker ? "readFolder" : "pickFolder", "Choose folder", "folder", "primary") : ""}
       ${button("pickFiles", "Choose files", "plus", readOnlyPicker || standardPicker ? "" : "primary")}
     </div>
+    ${
+      readOnlyPicker && standardPicker
+        ? `
+      <div id="downloadsPicker">
+        <strong>Opening Downloads?</strong>
+        <p id="downloadsHint">Chrome may block this folder. Use the standard picker and select Downloads. If it says “Upload”, Sift still reads the files locally.</p>
+        <button type="button" class="link" data-action="pickFolder" aria-describedby="downloadsHint">Use standard picker ${icon("right")}</button>
+      </div>`
+        : ""
+    }
     <p role="status" id="importStatus" hidden></p>
     <input id="folderPicker" type="file" webkitdirectory multiple hidden>
     <input id="filesPicker" type="file" multiple hidden>
@@ -7185,7 +7217,9 @@ async function readFolder() {
     if (error instanceof DOMException) {
       fail(
         Error(
-          "Sift couldn’t read this folder. Choose individual files or try another folder.",
+          $("#downloadsPicker")
+            ? "Sift couldn’t open this folder. Try the standard picker or choose individual files."
+            : "Sift couldn’t read this folder. Choose individual files or try another folder.",
         ),
       );
     } else fail(error);
@@ -7518,6 +7552,8 @@ async function action(a) {
       readFolder().catch(fail);
       break;
     case "pickFolder":
+      $("#formError").textContent = "";
+      $("#folderPicker").value = "";
       $("#folderPicker").click();
       break;
     case "pickFiles":

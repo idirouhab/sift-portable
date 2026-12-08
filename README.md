@@ -42,6 +42,12 @@ Open this repository in Codex and ask in your own language. [AGENTS.md](AGENTS.m
 - “Why does ‘keep only PDFs’ run locally while ‘find travel receipts’ asks for a key?”
 - “Show me the Decisions API request for a fictional receipt and explain each field.”
 
+## How do I open Downloads?
+
+In **Add files**, choose **Use standard picker** under **Opening Downloads?** and select your Downloads folder. If you already see a system-files warning, cancel that dialog first. Chrome can restrict the Downloads folder itself, even when it contains only ordinary files. You don’t need to move or delete anything.
+
+If the standard picker is already the default, use **Choose folder**. If your browser still blocks the folder, use **Choose files** to select several files inside Downloads or choose a subfolder.
+
 ## Why does my browser say “Upload”?
 
 **Adding files sends nothing online.** Sift requests read-only access to the folder you choose, including its subfolders. Some browsers use a standard folder picker that says “Upload”. In Sift, confirming it lets the tab read your selection locally. Use **Choose files** to give the tab access to individual files instead.

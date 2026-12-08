@@ -1485,6 +1485,28 @@ progress::-webkit-progress-value {
   margin: 16px 0;
   color: #424e63;
 }
+#downloadsPicker {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f5f7fd;
+  font-size: 13px;
+}
+#downloadsPicker p {
+  margin: 4px 0 8px;
+  color: #424e63;
+}
+#downloadsPicker button {
+  gap: 3px;
+  font-size: 13px;
+}
+#downloadsPicker .ico {
+  width: 15px;
+  height: 15px;
+}
+#importActions[hidden] + #downloadsPicker {
+  display: none;
+}
 .importConsent {
   border-top: 1px solid var(--line);
   padding-top: 15px;

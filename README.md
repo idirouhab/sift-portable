@@ -2,9 +2,29 @@
 
 Search a folder on your laptop from a single HTML file. Preview images, videos and documents, filter by file type, search PDF text, or use your own API key to find files by content.
 
-**[Download Sift-Portable.html](./Sift-Portable.html?raw=1)** and open it in a recent version of Chrome or Edge. If GitHub shows a file preview, choose **Download raw file**. No installation or server is needed.
+## Run locally
+
+### Open the app directly
+
+1. [Download Sift-Portable.html](./Sift-Portable.html?raw=1). If GitHub shows a preview, choose **Download raw file**. If you already have the project folder, use the copy at the top level.
+2. Open the downloaded file in Chrome or Edge. You can drag it into a browser tab.
+3. Choose **Run demo**. You should see 16 sample cards and scores appearing one by one. This works offline without installing anything or entering a key.
 
 ![Sift showing the offline sample gallery](docs/preview.jpg)
+
+### Run from source
+
+Use this option to edit the app and see changes as you work. You need Git, Python 3 and access to the repository. If you already have a copy, open a terminal in the folder containing `README.md` and skip the first two commands.
+
+```sh
+git clone https://github.com/idirouhab/sift-portable.git
+cd sift-portable
+python3 -m http.server 8000 --bind 127.0.0.1 --directory src
+```
+
+On Windows, use `py -3` in place of `python3` if needed. Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) in your browser. Leave the terminal open and refresh the page after editing a file in `src/`. Press **Ctrl+C** in the terminal to stop the server.
+
+If port 8000 is busy, change it to 8001 in both the command and the address. If you see a directory listing, check that you ran the command from the project folder with `--directory src`. The [development instructions](#development) cover rebuilding the standalone file and running tests.
 
 ## Try it
 
@@ -17,6 +37,7 @@ Search a folder on your laptop from a single HTML file. Preview images, videos a
 
 Open this repository in Codex and ask in your own language. [AGENTS.md](AGENTS.md) guides Codex through the app and its source code. Try one of these questions without sharing any personal files or keys.
 
+- “Help me run Sift locally and check that it works without an API key.”
 - “Walk me through the offline demo. I’ve never used an API.”
 - “Why does ‘keep only PDFs’ run locally while ‘find travel receipts’ asks for a key?”
 - “Show me the Decisions API request for a fictional receipt and explain each field.”

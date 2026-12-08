@@ -2,9 +2,15 @@
 
 When someone asks how Sift works, answer in their language. Start with what they can do in the browser, then show the relevant code if useful. Assume no knowledge of APIs. For explanation requests, leave the project unchanged.
 
+## Help someone run Sift locally
+
+- For everyday use, open the repository’s top-level `Sift-Portable.html` in Chrome or Edge. If they only have GitHub open, point them to [Run locally](README.md#run-locally) for the download. No installation, local server or key is needed.
+- For development, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory src` from the repository root. On Windows, `py -3` can replace `python3`. Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/). The source page uses root-relative asset paths, so serve `src/` as the web root. Refresh after edits. Stop the server with **Ctrl+C**.
+- If asked to launch the project, use the appropriate option above and verify that the gallery loads. If the port is occupied, pick another available loopback port and share the actual URL. Leave a requested development server running. Stop any temporary server used only for testing.
+
 ## Give a first-time user a quick tour
 
-Open `Sift-Portable.html` in Chrome or Edge and choose **Run demo**. The gallery uses generated artwork, fictional filenames and simulated scores. No account, installation or key is needed. The demo shows the interface. It does not test a live provider.
+Choose **Run demo**. The gallery shows 16 sample cards with generated artwork, fictional filenames and simulated scores. It works offline and makes no live provider requests.
 
 For real files, choose **Add files** and select a few non-sensitive examples. Sift reads a snapshot of that selection. Adding a folder again refreshes it. Removing a card leaves the original on disk. Reloading clears the selection, scores and keys from the app.
 

@@ -13,6 +13,14 @@ Search a folder on your laptop from a single HTML file. Preview images, videos a
 3. Type **keep only PDFs** to filter locally. Use the magnifying glass to search filenames and selectable PDF text. Scanned pages need OCR first.
 4. For a content question, try **Find travel receipts**. Review the files and what will be sent, add optional supporting questions, then approve the scan.
 
+## Ask Codex
+
+Open this repository in Codex and ask in your own language. [AGENTS.md](AGENTS.md) guides Codex through the app and its source code. Try one of these questions without sharing any personal files or keys.
+
+- “Walk me through the offline demo. I’ve never used an API.”
+- “Why does ‘keep only PDFs’ run locally while ‘find travel receipts’ asks for a key?”
+- “Show me the Decisions API request for a fictional receipt and explain each field.”
+
 ## Files and keys
 
 - Sift reads a snapshot of the selection. Add the folder again to see changes. Removing files from the app leaves originals on disk.

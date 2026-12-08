@@ -1,0 +1,13 @@
+.DS_Store
+.env
+.env.*
+*.pem
+*.key
+*.sqlite*
+*.db
+.sift/
+.openai/
+__pycache__/
+node_modules/
+test-results/
+playwright-report/

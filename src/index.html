@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="Preview files and find the ones to keep. Search folders locally or review a batch with the Decisions API." />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob: https://api.openai.com https://generativelanguage.googleapis.com; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <title>Sift · File search</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/scan.css" />
+    <script src="/sample.js" defer></script>
+    <script src="/parsers.js" defer></script>
+    <script src="/browser.js" defer></script>
+    <script src="/app.js" defer></script>
+    <script src="/scan.js" defer></script>
+  </head>
+  <body class="in-studio">
+    <section id="studio" aria-label="Visual scan">
+      <div class="mast">
+        <div class="mast-inner">
+          <div class="wordmark"><img src="/mark.svg" alt="" />Sift</div>
+          <div class="mast-actions">
+            <button class="plain" data-scan="library" aria-label="File library" title="File library">
+              <span data-icon="folder"></span><span class="actionName">Library</span>
+            </button>
+            <button class="icon plain" data-scan="find" aria-label="Search names and PDF text" title="Search names and PDF text">
+              <span data-icon="search"></span>
+            </button>
+            <button class="icon plain" data-action="settings" aria-label="Settings" title="Settings" data-icon="settings"></button>
+            <button class="addFiles" data-action="add"><span data-icon="plus"></span>Add files</button>
+          </div>
+        </div>
+      </div>
+      <div class="workspace">
+        <h1 id="promptTitle">What are you looking for?</h1>
+        <div class="briefbar">
+          <div class="briefIcon" data-icon="spark"></div>
+          <div id="briefControl"></div>
+          <div id="runControl"></div>
+        </div>
+        <div id="ruleHint" role="status"></div>
+        <div id="scanNote"></div>
+        <div class="stage">
+          <div class="wall">
+            <div class="wallbar">
+              <div class="row">
+                <h2 id="wallTitle">File previews</h2>
+                <span id="wallCount"></span>
+              </div>
+              <div id="sourceControl"></div>
+              <div id="wallTabs"></div>
+            </div>
+            <div id="compactLive"></div>
+            <div id="cardTools" class="pickTools" hidden></div>
+            <div id="cards"></div>
+            <div id="wallPages"></div>
+          </div>
+          <section class="inspector" aria-label="Live classification">
+            <div class="instrument" id="ruleOverview" hidden></div>
+            <div class="instrument">
+              <div class="between">
+                <h2>
+                  <span class="pulseLogo" data-icon="spark"></span>Scores
+                </h2>
+                <span id="runState" role="status"></span>
+              </div>
+              <div id="meters"></div>
+              <div class="meter"><i id="progressLine"></i></div>
+              <div id="liveTitle"></div>
+              <div id="readings"></div>
+              <div id="matchControl">
+                <div class="between">
+                  <label for="cutoff">Minimum match</label
+                  ><output id="cutoffText">70%</output>
+                </div>
+                <input id="cutoff" type="range" min="1" max="99" value="70" />
+              </div>
+            </div>
+            <div class="shortlist">
+              <div class="between">
+                <h2>Top matches</h2>
+                <span id="found"></span>
+              </div>
+              <div id="winners"></div>
+            </div>
+            <div id="scanFoot"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+    <button
+      id="shade"
+      aria-label="Close navigation"
+      data-action="menu"
+      hidden
+    ></button>
+    <aside id="sidebar">
+      <div class="brand">
+        <img src="/mark.svg" alt="" />Sift<button
+          class="icon mobile"
+          data-action="menu"
+          aria-label="Close sidebar"
+          data-icon="close"
+        ></button>
+      </div>
+      <nav id="nav" aria-label="Library navigation"></nav>
+      <div class="bottom">
+        <div id="local"></div>
+        <button class="navrow" data-action="settings">
+          <span data-icon="settings"></span>Settings
+        </button>
+      </div>
+    </aside>
+    <main>
+      <header>
+        <div class="headline">
+          <button
+            class="icon mobile"
+            data-action="menu"
+            aria-label="Open sidebar"
+            data-icon="menu"
+          ></button>
+          <div>
+            <div class="titleline">
+              <h1 id="title">All files</h1>
+              <span id="sample" class="sample" hidden>Sample data</span>
+            </div>
+            <p id="summary"></p>
+          </div>
+        </div>
+        <div class="actions">
+          <button data-action="add">
+            <span data-icon="plus"></span>Add files</button
+          ><button class="primary" data-action="checks">
+            <span data-icon="spark"></span>Run checks
+          </button>
+        </div>
+      </header>
+      <div id="warnings"></div>
+      <div id="job" aria-live="polite"></div>
+      <section id="map"></section>
+      <section id="context"></section>
+      <section id="browser">
+        <div class="toolbar">
+          <label class="search"
+            ><span data-icon="search"></span
+            ><input
+              id="search"
+              type="search"
+              maxlength="300"
+              placeholder="Search names, paths and PDF text"
+              aria-label="Search names, paths and PDF text"
+            /><kbd>⌘ K</kbd></label
+          >
+          <div class="tools">
+            <button data-action="filter" id="filter">
+              <span data-icon="filter"></span>Filters
+            </button>
+            <div class="seg">
+              <button
+                class="icon"
+                data-action="list"
+                aria-label="List view"
+                title="List view"
+                data-icon="list"
+              ></button
+              ><button
+                class="icon"
+                data-action="grid"
+                aria-label="Grid view"
+                title="Grid view"
+                data-icon="grid"
+              ></button>
+            </div>
+          </div>
+        </div>
+        <div id="pdfStatus" role="status"></div>
+        <div id="chips"></div>
+        <div id="libraryTools" class="pickTools" hidden></div>
+        <div id="results"></div>
+        <div id="pages"></div>
+      </section>
+    </main>
+    <div id="selection" hidden></div>
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
